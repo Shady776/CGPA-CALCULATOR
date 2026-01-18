@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { ModeToggle } from './ModeToggle';
 import { Button } from '@/components/ui/button';
@@ -62,7 +61,7 @@ const Header = () => {
             variant="outline"
             size="sm"
             onClick={handleExportCSV}
-            className="hidden sm:flex items-center gap-1"
+            className="hidden sm:flex items-center gap-1 hover:bg-green-50 hover:text-green-700 hover:border-green-300 dark:hover:bg-green-950/30 dark:hover:text-green-400 dark:hover:border-green-800"
           >
             <Save className="h-4 w-4 mr-1" />
             Export CSV

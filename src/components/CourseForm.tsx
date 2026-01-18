@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -108,7 +107,7 @@ const CourseForm = () => {
               aria-invalid={nameError ? "true" : "false"}
               aria-describedby={nameError ? "course-name-error" : undefined}
               maxLength={50}
-              className={nameError ? "border-red-400 focus-visible:ring-red-400" : ""}
+              className={nameError ? "border-red-400 focus-visible:ring-red-400" : "focus-visible:ring-green-600"}
             />
             {nameError && (
               <p id="course-name-error" className="text-sm text-red-400">{nameError}</p>
@@ -123,7 +122,7 @@ const CourseForm = () => {
             >
               <SelectTrigger 
                 id="credit-units" 
-                className={creditError ? "border-red-400 focus-visible:ring-red-400" : ""}
+                className={creditError ? "border-red-400 focus-visible:ring-red-400" : "focus-visible:ring-green-600"}
                 aria-invalid={creditError ? "true" : "false"}
                 aria-describedby={creditError ? "credit-units-error" : undefined}
               >
@@ -151,7 +150,7 @@ const CourseForm = () => {
             >
               <SelectTrigger 
                 id="grade" 
-                className={gradeError ? "border-red-400 focus-visible:ring-red-400" : ""}
+                className={gradeError ? "border-red-400 focus-visible:ring-red-400" : "focus-visible:ring-green-600"}
                 aria-invalid={gradeError ? "true" : "false"}
                 aria-describedby={gradeError ? "grade-error" : undefined}
               >
@@ -170,7 +169,7 @@ const CourseForm = () => {
             )}
           </div>
 
-          <Button type="submit" className="w-full">
+          <Button type="submit" className="w-full bg-green-600 hover:bg-green-700 text-white">
             <Plus className="w-4 h-4 mr-2" />
             Add Course
           </Button>

@@ -1,191 +1,147 @@
+import React, { createContext, useContext, useReducer, ReactNode, useEffect } from 'react';
 
-import React, { createContext, useContext, useEffect, useReducer } from 'react';
+export type Grade = 'A' | 'B' | 'C' | 'D' | 'F';
 
-// Define the types
 export interface Course {
   id: string;
   name: string;
   creditUnits: number;
-  grade: 'A' | 'B' | 'C' | 'D' | 'F';
+  grade: Grade;
 }
+
+export interface Semester {
+  id: string;
+  name: string;
+  gpa: number | '';
+  creditHours: number;
+}
+
+export const gradePoints: Record<Grade, number> = {
+  'A': 5,
+  'B': 4,
+  'C': 3,
+  'D': 2,
+  'F': 0,
+};
+
+export type CalculationMode = 'subjects' | 'gpa';
+export type GPACalculationMethod = 'weighted' | 'simple';
 
 interface CGPAState {
   courses: Course[];
-  history: Array<Course[]>;
-  historyIndex: number;
+  semesters: Semester[];
+  calculationMode: CalculationMode;
+  gpaCalculationMethod: GPACalculationMethod;
   darkMode: boolean;
 }
 
-type Action = 
-  | { type: 'ADD_COURSE'; course: Course }
-  | { type: 'REMOVE_COURSE'; id: string }
-  | { type: 'UPDATE_COURSE'; course: Course }
+type CGPAAction =
+  | { type: 'ADD_COURSE'; payload: Course }
+  | { type: 'REMOVE_COURSE'; payload: string }
+  | { type: 'UPDATE_COURSE'; payload: Course }
   | { type: 'RESET_ALL' }
-  | { type: 'UNDO' }
-  | { type: 'REDO' }
-  | { type: 'TOGGLE_DARK_MODE' }
-  | { type: 'LOAD_STATE'; state: CGPAState };
+  | { type: 'SET_CALCULATION_MODE'; payload: CalculationMode }
+  | { type: 'SET_GPA_CALCULATION_METHOD'; payload: GPACalculationMethod }
+  | { type: 'ADD_SEMESTER'; payload: Semester }
+  | { type: 'UPDATE_SEMESTER'; payload: Semester }
+  | { type: 'REMOVE_SEMESTER'; payload: string }
+  | { type: 'RESET_SEMESTERS' }
+  | { type: 'TOGGLE_DARK_MODE' };
 
-// Initial state
 const initialState: CGPAState = {
   courses: [],
-  history: [[]],
-  historyIndex: 0,
+  semesters: [],
+  calculationMode: 'subjects',
+  gpaCalculationMethod: 'simple',
   darkMode: false,
 };
 
-// Grade points mapping
-export const gradePoints = {
-  A: 5,
-  B: 4,
-  C: 3,
-  D: 2,
-  F: 0,
-};
-
-// Reducer function
-const cgpaReducer = (state: CGPAState, action: Action): CGPAState => {
-  let newState: CGPAState;
-
+const cgpaReducer = (state: CGPAState, action: CGPAAction): CGPAState => {
   switch (action.type) {
     case 'ADD_COURSE':
-      const newCourses = [...state.courses, action.course];
-      newState = {
-        ...state,
-        courses: newCourses,
-        history: [
-          ...state.history.slice(0, state.historyIndex + 1),
-          newCourses,
-        ],
-        historyIndex: state.historyIndex + 1,
-      };
-      break;
-    
+      return { ...state, courses: [...state.courses, action.payload] };
     case 'REMOVE_COURSE':
-      const filteredCourses = state.courses.filter(course => course.id !== action.id);
-      newState = {
-        ...state,
-        courses: filteredCourses,
-        history: [
-          ...state.history.slice(0, state.historyIndex + 1),
-          filteredCourses,
-        ],
-        historyIndex: state.historyIndex + 1,
-      };
-      break;
-    
+      return { ...state, courses: state.courses.filter(course => course.id !== action.payload) };
     case 'UPDATE_COURSE':
-      const updatedCourses = state.courses.map(course => 
-        course.id === action.course.id ? action.course : course
-      );
-      newState = {
+      return {
         ...state,
-        courses: updatedCourses,
-        history: [
-          ...state.history.slice(0, state.historyIndex + 1),
-          updatedCourses,
-        ],
-        historyIndex: state.historyIndex + 1,
+        courses: state.courses.map(course =>
+          course.id === action.payload.id ? action.payload : course
+        ),
       };
-      break;
-    
     case 'RESET_ALL':
-      newState = {
+      return { ...state, courses: [] };
+    case 'SET_CALCULATION_MODE':
+      return { ...state, calculationMode: action.payload };
+    case 'SET_GPA_CALCULATION_METHOD':
+      return { ...state, gpaCalculationMethod: action.payload };
+    case 'ADD_SEMESTER':
+      return { ...state, semesters: [...(state.semesters || []), action.payload] };
+    case 'UPDATE_SEMESTER':
+      return {
         ...state,
-        courses: [],
-        history: [
-          ...state.history.slice(0, state.historyIndex + 1),
-          [],
-        ],
-        historyIndex: state.historyIndex + 1,
+        semesters: (state.semesters || []).map(semester =>
+          semester.id === action.payload.id ? action.payload : semester
+        ),
       };
-      break;
-    
-    case 'UNDO':
-      if (state.historyIndex > 0) {
-        newState = {
-          ...state,
-          historyIndex: state.historyIndex - 1,
-          courses: state.history[state.historyIndex - 1],
-        };
-      } else {
-        newState = state;
-      }
-      break;
-    
-    case 'REDO':
-      if (state.historyIndex < state.history.length - 1) {
-        newState = {
-          ...state,
-          historyIndex: state.historyIndex + 1,
-          courses: state.history[state.historyIndex + 1],
-        };
-      } else {
-        newState = state;
-      }
-      break;
-    
+    case 'REMOVE_SEMESTER':
+      return { ...state, semesters: (state.semesters || []).filter(semester => semester.id !== action.payload) };
+    case 'RESET_SEMESTERS':
+      return { ...state, semesters: [] };
     case 'TOGGLE_DARK_MODE':
-      newState = {
-        ...state,
-        darkMode: !state.darkMode,
-      };
-      break;
-    
-    case 'LOAD_STATE':
-      newState = action.state;
-      break;
-    
+      return { ...state, darkMode: !state.darkMode };
     default:
-      newState = state;
+      return state;
   }
-
-  // Save to localStorage
-  localStorage.setItem('cgpaState', JSON.stringify(newState));
-  return newState;
 };
 
-// Create the context
+const loadStateFromStorage = (): CGPAState => {
+  if (typeof window !== 'undefined') {
+    const savedState = localStorage.getItem('cgpaState');
+    if (savedState) {
+      try {
+        const parsed = JSON.parse(savedState);
+        return {
+          courses: parsed.courses || [],
+          semesters: parsed.semesters || [],
+          calculationMode: parsed.calculationMode || 'subjects',
+          gpaCalculationMethod: parsed.gpaCalculationMethod || 'simple',
+          darkMode: parsed.darkMode ?? false,
+        };
+      } catch {
+        return initialState;
+      }
+    }
+  }
+  return initialState;
+};
+
 interface CGPAContextType {
   state: CGPAState;
   addCourse: (course: Course) => void;
   removeCourse: (id: string) => void;
   updateCourse: (course: Course) => void;
   resetAll: () => void;
-  undo: () => void;
-  redo: () => void;
-  toggleDarkMode: () => void;
   calculateCGPA: () => { totalCredits: number; totalPoints: number; cgpa: number };
-  canUndo: boolean;
-  canRedo: boolean;
+  setCalculationMode: (mode: CalculationMode) => void;
+  setGPACalculationMethod: (method: GPACalculationMethod) => void;
+  addSemester: (semester: Semester) => void;
+  updateSemester: (semester: Semester) => void;
+  removeSemester: (id: string) => void;
+  resetSemesters: () => void;
+  calculateCGPAByGPA: () => { totalSemesters: number; totalCreditHours: number; cgpa: number };
+  toggleDarkMode: () => void;
 }
 
 const CGPAContext = createContext<CGPAContextType | undefined>(undefined);
 
-// Provider component
-export const CGPAProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [state, dispatch] = useReducer(cgpaReducer, initialState);
+export const CGPAProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const [state, dispatch] = useReducer(cgpaReducer, initialState, loadStateFromStorage);
 
   useEffect(() => {
-    // Load from localStorage on component mount
-    try {
-      const savedState = localStorage.getItem('cgpaState');
-      if (savedState) {
-        dispatch({ type: 'LOAD_STATE', state: JSON.parse(savedState) });
-      }
+    localStorage.setItem('cgpaState', JSON.stringify(state));
+  }, [state]);
 
-      // Set dark mode based on saved preference or system preference
-      if (state.darkMode) {
-        document.documentElement.classList.add('dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-      }
-    } catch (error) {
-      console.error('Error loading saved state:', error);
-    }
-  }, []);
-
-  // Update dark mode class when state.darkMode changes
   useEffect(() => {
     if (state.darkMode) {
       document.documentElement.classList.add('dark');
@@ -194,50 +150,129 @@ export const CGPAProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [state.darkMode]);
 
-  // Calculate CGPA
-  const calculateCGPA = () => {
-    let totalCredits = 0;
-    let totalPoints = 0;
-
-    state.courses.forEach(course => {
-      totalCredits += course.creditUnits;
-      totalPoints += course.creditUnits * gradePoints[course.grade];
-    });
-
-    const cgpa = totalCredits > 0 ? totalPoints / totalCredits : 0;
-
-    return {
-      totalCredits,
-      totalPoints,
-      cgpa: parseFloat(cgpa.toFixed(2)),
-    };
+  const addCourse = (course: Course) => {
+    dispatch({ type: 'ADD_COURSE', payload: course });
   };
 
-  const value = {
-    state,
-    addCourse: (course: Course) => dispatch({ type: 'ADD_COURSE', course }),
-    removeCourse: (id: string) => dispatch({ type: 'REMOVE_COURSE', id }),
-    updateCourse: (course: Course) => dispatch({ type: 'UPDATE_COURSE', course }),
-    resetAll: () => dispatch({ type: 'RESET_ALL' }),
-    undo: () => dispatch({ type: 'UNDO' }),
-    redo: () => dispatch({ type: 'REDO' }),
-    toggleDarkMode: () => dispatch({ type: 'TOGGLE_DARK_MODE' }),
-    calculateCGPA,
-    canUndo: state.historyIndex > 0,
-    canRedo: state.historyIndex < state.history.length - 1,
+  const removeCourse = (id: string) => {
+    dispatch({ type: 'REMOVE_COURSE', payload: id });
+  };
+
+  const updateCourse = (course: Course) => {
+    dispatch({ type: 'UPDATE_COURSE', payload: course });
+  };
+
+  const resetAll = () => {
+    dispatch({ type: 'RESET_ALL' });
+  };
+
+  const setCalculationMode = (mode: CalculationMode) => {
+    dispatch({ type: 'SET_CALCULATION_MODE', payload: mode });
+  };
+
+  const setGPACalculationMethod = (method: GPACalculationMethod) => {
+    dispatch({ type: 'SET_GPA_CALCULATION_METHOD', payload: method });
+  };
+
+  const addSemester = (semester: Semester) => {
+    dispatch({ type: 'ADD_SEMESTER', payload: semester });
+  };
+
+  const updateSemester = (semester: Semester) => {
+    dispatch({ type: 'UPDATE_SEMESTER', payload: semester });
+  };
+
+  const removeSemester = (id: string) => {
+    dispatch({ type: 'REMOVE_SEMESTER', payload: id });
+  };
+
+  const resetSemesters = () => {
+    dispatch({ type: 'RESET_SEMESTERS' });
+  };
+
+  const calculateCGPA = () => {
+    const courses = state.courses || [];
+    const totalCredits = courses.reduce((sum, course) => sum + course.creditUnits, 0);
+    const totalPoints = courses.reduce(
+      (sum, course) => sum + gradePoints[course.grade] * course.creditUnits,
+      0
+    );
+    const cgpa = totalCredits > 0 ? Number((totalPoints / totalCredits).toFixed(2)) : 0;
+    return { totalCredits, totalPoints, cgpa };
+  };
+
+  const calculateCGPAByGPA = () => {
+    const semesters = state.semesters || [];
+    const gpaCalculationMethod = state.gpaCalculationMethod || 'simple';
+    
+    const validSemesters = semesters.filter(s => s.gpa !== '' && typeof s.gpa === 'number');
+    const totalSemesters = validSemesters.length;
+    
+    if (totalSemesters === 0) {
+      return { totalSemesters: 0, totalCreditHours: 0, cgpa: 0 };
+    }
+
+    let cgpa: number;
+    let totalCreditHours: number;
+
+    if (gpaCalculationMethod === 'weighted') {
+      // Weighted Average: (GPA1 × Credits1 + GPA2 × Credits2) / (Credits1 + Credits2)
+      const semestersWithCredits = validSemesters.filter(s => s.creditHours > 0);
+      
+      if (semestersWithCredits.length === 0) {
+        return { totalSemesters: 0, totalCreditHours: 0, cgpa: 0 };
+      }
+
+      totalCreditHours = semestersWithCredits.reduce((sum, s) => sum + s.creditHours, 0);
+      const weightedSum = semestersWithCredits.reduce(
+        (sum, s) => sum + (s.gpa as number) * s.creditHours, 
+        0
+      );
+      
+      cgpa = totalCreditHours > 0 
+        ? Number((weightedSum / totalCreditHours).toFixed(2)) 
+        : 0;
+    } else {
+      // Simple Average: (GPA1 + GPA2 + GPA3) / Number of Semesters
+      totalCreditHours = validSemesters.reduce((sum, s) => sum + (s.creditHours || 0), 0);
+      const totalGPA = validSemesters.reduce((sum, s) => sum + (s.gpa as number), 0);
+      cgpa = Number((totalGPA / totalSemesters).toFixed(2));
+    }
+
+    return { totalSemesters, totalCreditHours, cgpa };
+  };
+
+  const toggleDarkMode = () => {
+    dispatch({ type: 'TOGGLE_DARK_MODE' });
   };
 
   return (
-    <CGPAContext.Provider value={value}>
+    <CGPAContext.Provider
+      value={{
+        state,
+        addCourse,
+        removeCourse,
+        updateCourse,
+        resetAll,
+        calculateCGPA,
+        setCalculationMode,
+        setGPACalculationMethod,
+        addSemester,
+        updateSemester,
+        removeSemester,
+        resetSemesters,
+        calculateCGPAByGPA,
+        toggleDarkMode,
+      }}
+    >
       {children}
     </CGPAContext.Provider>
   );
 };
 
-// Custom hook to use the CGPA context
 export const useCGPA = () => {
   const context = useContext(CGPAContext);
-  if (context === undefined) {
+  if (!context) {
     throw new Error('useCGPA must be used within a CGPAProvider');
   }
   return context;
